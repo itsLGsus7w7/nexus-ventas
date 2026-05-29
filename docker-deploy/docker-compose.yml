@@ -1,0 +1,49 @@
+services:
+
+  # ── Base de datos PostgreSQL ──────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: nexus-db
+    environment:
+      POSTGRES_DB: nexus_ventas
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: nexuspass123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # ── Backend FastAPI ───────────────────────────────────────
+  backend:
+    build:
+      context: ./nexus-ventas-backend
+      dockerfile: Dockerfile
+    container_name: nexus-backend
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:nexuspass123@db:5432/nexus_ventas
+      SECRET_KEY: nexus-ventas-clave-secreta-produccion-2026
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 480
+      ENVIRONMENT: production
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  # ── Frontend React (Nginx) ────────────────────────────────
+  frontend:
+    build:
+      context: ./nexus-ventas
+      dockerfile: Dockerfile
+      args:
+        # ⚠️ IMPORTANTE: reemplaza TU_IP_GCP con la IP de tu servidor
+        VITE_API_URL: http://TU_IP_GCP:8000
+    container_name: nexus-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
